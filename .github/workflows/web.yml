@@ -1,0 +1,16 @@
+name: GARDA dashboard check
+on:
+  push:
+    paths: ['web/**', 'tools/web-smoke.py', '.github/workflows/web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: |
+          python -m http.server 8020 --directory web >/tmp/garda-web.log 2>&1 &
+          python tools/web-smoke.py
