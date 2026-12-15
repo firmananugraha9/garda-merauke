@@ -1,0 +1,18 @@
+begin;
+create table profiles(id uuid primary key references auth.users, role text not null check(role in ('inspektor','team_leader','super_admin')), unit text not null);
+create table gardu(id text primary key, unit text not null, nomor text not null, alamat text, status text, penyulang text, kva numeric, merek text, lat double precision check(lat between -90 and 90), lon double precision check(lon between -180 and 180));
+create table pengukuran(id text primary key, gardu_id text not null references gardu, waktu timestamptz not null, periode text, nilai jsonb not null, beban numeric, timpang numeric, asal text not null default 'android', petugas uuid default auth.uid() references auth.users);
+create index on pengukuran(gardu_id,waktu desc);
+alter table profiles enable row level security;
+alter table gardu enable row level security;
+alter table pengukuran enable row level security;
+revoke all on profiles,gardu,pengukuran from anon,authenticated;
+grant select on profiles,gardu,pengukuran to authenticated;
+grant insert on pengukuran to authenticated;
+grant update (penyulang,kva,merek,lat,lon) on gardu to authenticated;
+create policy profil on profiles for select to authenticated using(id=auth.uid());
+create policy aset on gardu for select to authenticated using(exists(select 1 from profiles p where p.role='super_admin' or p.unit=gardu.unit));
+create policy kelola on gardu for update to authenticated using(exists(select 1 from profiles where role='super_admin'));
+create policy histori on pengukuran for select to authenticated using(exists(select 1 from gardu g where g.id=gardu_id));
+create policy ukur on pengukuran for insert to authenticated with check(asal='android' and petugas=auth.uid() and exists(select 1 from profiles p join gardu g on g.unit=p.unit where g.id=gardu_id and p.role='inspektor'));
+commit;
